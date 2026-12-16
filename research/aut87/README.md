@@ -19,6 +19,7 @@
 | `data/prior_20261216/` | 2026-12-16 在 8 vCPU 上的原始矩阵，本轮不重跑 |
 | `data/cloud_topology.json` | 本轮 4 vCPU 拓扑 |
 | `ANALYSIS.md` | 源码分析和本轮证据 |
+| `UPSTREAM_PR_AUDIT.md` | 对 PR #29258、#13079 及相关 issue 的一手核对 |
 | `LOCAL_NEXT.md` | 物理机上要执行的命令 |
 
 诊断构建默认仍是纯自旋。`GGML_BARRIER_WAIT=yield` 或 `futex` 只在诊断构建里生效，用来区分“等待方式”和其它因素。阈值默认 2048 次 `pause`，可用 `GGML_BARRIER_SPIN_THRESHOLD` 覆盖。这是探针参数，不是调优结果。
