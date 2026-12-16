@@ -1,0 +1,3 @@
+    PID                  STARTED     ELAPSED     TIME COMMAND
+ 333135 Wed Dec 16 05:50:05 2026       19:22 02:31:59 /workspace/aut87-linux/build-noomp/bin/llama-bench -m /workspace/aut87-linux/models/qwen2.5-0.5b-instruct-q4_k_m.gguf -p 512 -n 128 -t 16 -r 3 -o json
+threads=16 cpu_sum%=784.4

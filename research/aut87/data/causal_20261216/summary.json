@@ -1,0 +1,805 @@
+{
+  "main": {
+    "A|noomp|alone_t1": {
+      "n": 2,
+      "timeouts": 0,
+      "pp": {
+        "median": 68.56,
+        "min": 67.62,
+        "max": 69.5,
+        "n": 2
+      },
+      "tg": {
+        "median": 14.09,
+        "min": 13.8,
+        "max": 14.39,
+        "n": 2
+      },
+      "nvol": 115.0,
+      "vol": 0.0,
+      "steal": 0.0,
+      "wait_ns": 2891930.0
+    },
+    "A|noomp|alone_t2": {
+      "n": 2,
+      "timeouts": 0,
+      "pp": {
+        "median": 135.81,
+        "min": 133.55,
+        "max": 138.08,
+        "n": 2
+      },
+      "tg": {
+        "median": 28.16,
+        "min": 27.37,
+        "max": 28.95,
+        "n": 2
+      },
+      "nvol": 50.0,
+      "vol": 1.0,
+      "steal": 0.0,
+      "wait_ns": 2185048.0
+    },
+    "A|noomp|alone_t4": {
+      "n": 2,
+      "timeouts": 0,
+      "pp": {
+        "median": 265.54,
+        "min": 257.75,
+        "max": 273.33,
+        "n": 2
+      },
+      "tg": {
+        "median": 58.09,
+        "min": 57.73,
+        "max": 58.45,
+        "n": 2
+      },
+      "nvol": 159.0,
+      "vol": 4.0,
+      "steal": 0.0001,
+      "wait_ns": 31656486.0
+    },
+    "A|noomp|alone_t5": {
+      "n": 2,
+      "timeouts": 2,
+      "nvol": 3134.0,
+      "vol": 4.0,
+      "steal": 0.0001,
+      "wait_ns": 32787588076.0
+    },
+    "A|noomp|alone_t8": {
+      "n": 2,
+      "timeouts": 2,
+      "nvol": 5154.0,
+      "vol": 2.0,
+      "steal": 0.0001,
+      "wait_ns": 127878140345.0
+    },
+    "A|omp|alone_t1": {
+      "n": 2,
+      "timeouts": 0,
+      "pp": {
+        "median": 67.78,
+        "min": 65.45,
+        "max": 70.1,
+        "n": 2
+      },
+      "tg": {
+        "median": 14.26,
+        "min": 14.0,
+        "max": 14.52,
+        "n": 2
+      },
+      "nvol": 124.0,
+      "vol": 0.0,
+      "steal": 0.0,
+      "wait_ns": 2355836.0
+    },
+    "A|omp|alone_t2": {
+      "n": 2,
+      "timeouts": 0,
+      "pp": {
+        "median": 135.86,
+        "min": 134.97,
+        "max": 136.74,
+        "n": 2
+      },
+      "tg": {
+        "median": 28.08,
+        "min": 28.05,
+        "max": 28.1,
+        "n": 2
+      },
+      "nvol": 51.0,
+      "vol": 6.0,
+      "steal": 0.0001,
+      "wait_ns": 2142196.0
+    },
+    "A|omp|alone_t4": {
+      "n": 2,
+      "timeouts": 0,
+      "pp": {
+        "median": 265.19,
+        "min": 263.94,
+        "max": 266.45,
+        "n": 2
+      },
+      "tg": {
+        "median": 57.84,
+        "min": 57.6,
+        "max": 58.07,
+        "n": 2
+      },
+      "nvol": 210.0,
+      "vol": 17.0,
+      "steal": 0.0001,
+      "wait_ns": 77477349.0
+    },
+    "A|omp|alone_t5": {
+      "n": 2,
+      "timeouts": 0,
+      "pp": {
+        "median": 209.55,
+        "min": 207.2,
+        "max": 211.9,
+        "n": 2
+      },
+      "tg": {
+        "median": 38.86,
+        "min": 36.98,
+        "max": 40.73,
+        "n": 2
+      },
+      "nvol": 9594.0,
+      "vol": 47573.0,
+      "steal": 0.0,
+      "wait_ns": 5843454100.0
+    },
+    "A|omp|alone_t8": {
+      "n": 2,
+      "timeouts": 0,
+      "pp": {
+        "median": 254.42,
+        "min": 251.76,
+        "max": 257.08,
+        "n": 2
+      },
+      "tg": {
+        "median": 38.52,
+        "min": 38.49,
+        "max": 38.55,
+        "n": 2
+      },
+      "nvol": 14054.0,
+      "vol": 63106.0,
+      "steal": 0.0,
+      "wait_ns": 22842740146.0
+    },
+    "B|omp|gomp0_t4": {
+      "n": 2,
+      "timeouts": 0,
+      "pp": {
+        "median": 259.16,
+        "min": 250.94,
+        "max": 267.38,
+        "n": 2
+      },
+      "tg": {
+        "median": 45.09,
+        "min": 44.1,
+        "max": 46.09,
+        "n": 2
+      },
+      "nvol": 418.0,
+      "vol": 123216.0,
+      "steal": 0.0001,
+      "wait_ns": 95943067.0
+    },
+    "B|omp|gomp_passive_t4": {
+      "n": 2,
+      "timeouts": 0,
+      "pp": {
+        "median": 254.72,
+        "min": 250.99,
+        "max": 258.46,
+        "n": 2
+      },
+      "tg": {
+        "median": 46.11,
+        "min": 44.83,
+        "max": 47.39,
+        "n": 2
+      },
+      "nvol": 341.0,
+      "vol": 121352.0,
+      "steal": 0.0001,
+      "wait_ns": 83273885.0
+    },
+    "B|omp|gomp_longspin_t4": {
+      "n": 2,
+      "timeouts": 0,
+      "pp": {
+        "median": 267.62,
+        "min": 265.56,
+        "max": 269.67,
+        "n": 2
+      },
+      "tg": {
+        "median": 55.53,
+        "min": 54.03,
+        "max": 57.03,
+        "n": 2
+      },
+      "nvol": 292.0,
+      "vol": 2.0,
+      "steal": 0.0,
+      "wait_ns": 80410668.0
+    },
+    "B|omp|gomp0_t8": {
+      "n": 2,
+      "timeouts": 0,
+      "pp": {
+        "median": 259.2,
+        "min": 248.69,
+        "max": 269.7,
+        "n": 2
+      },
+      "tg": {
+        "median": 38.61,
+        "min": 36.45,
+        "max": 40.77,
+        "n": 2
+      },
+      "nvol": 11964.0,
+      "vol": 73426.0,
+      "steal": 0.0,
+      "wait_ns": 22394073238.0
+    },
+    "B|omp|gomp_passive_t8": {
+      "n": 2,
+      "timeouts": 0,
+      "pp": {
+        "median": 236.52,
+        "min": 234.18,
+        "max": 238.86,
+        "n": 2
+      },
+      "tg": {
+        "median": 36.38,
+        "min": 35.92,
+        "max": 36.83,
+        "n": 2
+      },
+      "nvol": 11652.0,
+      "vol": 74952.0,
+      "steal": 0.0002,
+      "wait_ns": 14852547512.0
+    },
+    "B|omp|gomp_longspin_t8": {
+      "n": 2,
+      "timeouts": 0,
+      "pp": {
+        "median": 255.23,
+        "min": 252.12,
+        "max": 258.35,
+        "n": 2
+      },
+      "tg": {
+        "median": 29.21,
+        "min": 28.97,
+        "max": 29.45,
+        "n": 2
+      },
+      "nvol": 16955.0,
+      "vol": 43248.0,
+      "steal": 0.0001,
+      "wait_ns": 27745457988.0
+    },
+    "C|noomp|full_spin2_unpinned": {
+      "n": 2,
+      "timeouts": 2,
+      "nvol": 3759.0,
+      "vol": 2.0,
+      "steal": 0.0001,
+      "wait_ns": 45265132674.0
+    },
+    "C|noomp|full_spin2_same": {
+      "n": 2,
+      "timeouts": 0,
+      "pp": {
+        "median": 118.01,
+        "min": 117.42,
+        "max": 118.59,
+        "n": 2
+      },
+      "tg": {
+        "median": 16.68,
+        "min": 14.98,
+        "max": 18.37,
+        "n": 2
+      },
+      "nvol": 1726.0,
+      "vol": 6.0,
+      "steal": 0.0,
+      "wait_ns": 7140635388.0
+    },
+    "C|noomp|half_on_half": {
+      "n": 2,
+      "timeouts": 0,
+      "pp": {
+        "median": 136.35,
+        "min": 136.24,
+        "max": 136.45,
+        "n": 2
+      },
+      "tg": {
+        "median": 28.65,
+        "min": 27.5,
+        "max": 29.81,
+        "n": 2
+      },
+      "nvol": 30.0,
+      "vol": 2.0,
+      "steal": 0.0,
+      "wait_ns": 1285544.0
+    },
+    "C|noomp|full_on_half": {
+      "n": 2,
+      "timeouts": 2,
+      "nvol": 4982.0,
+      "vol": 4.0,
+      "steal": 0.0001,
+      "wait_ns": 61598916390.0
+    },
+    "C|noomp|full_strict_all": {
+      "n": 2,
+      "timeouts": 0,
+      "pp": {
+        "median": 267.29,
+        "min": 266.54,
+        "max": 268.04,
+        "n": 2
+      },
+      "tg": {
+        "median": 54.33,
+        "min": 53.09,
+        "max": 55.56,
+        "n": 2
+      },
+      "nvol": 920.0,
+      "vol": 4.0,
+      "steal": 0.0,
+      "wait_ns": 54848066.0
+    },
+    "C|noomp|double_strict_all": {
+      "n": 2,
+      "timeouts": 2,
+      "nvol": 5808.0,
+      "vol": 4.0,
+      "steal": 0.0001,
+      "wait_ns": 128316352568.0
+    },
+    "C|omp|full_spin2_unpinned": {
+      "n": 2,
+      "timeouts": 2,
+      "nvol": 4538.0,
+      "vol": 174.0,
+      "steal": 0.0001,
+      "wait_ns": 64351866147.0
+    },
+    "C|omp|full_spin2_same": {
+      "n": 2,
+      "timeouts": 0,
+      "pp": {
+        "median": 147.62,
+        "min": 147.29,
+        "max": 147.95,
+        "n": 2
+      },
+      "tg": {
+        "median": 13.17,
+        "min": 13.03,
+        "max": 13.32,
+        "n": 2
+      },
+      "nvol": 1059.0,
+      "vol": 118.0,
+      "steal": 0.0,
+      "wait_ns": 16549348606.0
+    },
+    "C|omp|half_on_half": {
+      "n": 2,
+      "timeouts": 0,
+      "pp": {
+        "median": 134.71,
+        "min": 133.22,
+        "max": 136.2,
+        "n": 2
+      },
+      "tg": {
+        "median": 26.88,
+        "min": 26.07,
+        "max": 27.69,
+        "n": 2
+      },
+      "nvol": 60.0,
+      "vol": 17.0,
+      "steal": 0.0001,
+      "wait_ns": 2930906.0
+    },
+    "C|omp|full_on_half": {
+      "n": 2,
+      "timeouts": 2,
+      "nvol": 4966.0,
+      "vol": 18.0,
+      "steal": 0.0001,
+      "wait_ns": 79582655324.0
+    },
+    "C|omp|full_strict_all": {
+      "n": 2,
+      "timeouts": 0,
+      "pp": {
+        "median": 257.12,
+        "min": 245.85,
+        "max": 268.38,
+        "n": 2
+      },
+      "tg": {
+        "median": 54.85,
+        "min": 54.49,
+        "max": 55.2,
+        "n": 2
+      },
+      "nvol": 306.0,
+      "vol": 8.0,
+      "steal": 0.0,
+      "wait_ns": 93029398.0
+    },
+    "C|omp|double_strict_all": {
+      "n": 2,
+      "timeouts": 0,
+      "pp": {
+        "median": 248.01,
+        "min": 234.29,
+        "max": 261.73,
+        "n": 2
+      },
+      "tg": {
+        "median": 38.03,
+        "min": 37.18,
+        "max": 38.87,
+        "n": 2
+      },
+      "nvol": 13744.0,
+      "vol": 62524.0,
+      "steal": 0.0,
+      "wait_ns": 23697047346.0
+    },
+    "D|noomp-diag|spin_t4": {
+      "n": 2,
+      "timeouts": 0,
+      "pp": {
+        "median": 267.72,
+        "min": 267.46,
+        "max": 267.98,
+        "n": 2
+      },
+      "tg": {
+        "median": 55.65,
+        "min": 54.51,
+        "max": 56.8,
+        "n": 2
+      },
+      "nvol": 349.0,
+      "vol": 4.0,
+      "steal": 0.0001,
+      "wait_ns": 36640648.0
+    },
+    "E|noomp-diag|yield_t4": {
+      "n": 2,
+      "timeouts": 0,
+      "pp": {
+        "median": 259.87,
+        "min": 259.73,
+        "max": 260.01,
+        "n": 2
+      },
+      "tg": {
+        "median": 54.22,
+        "min": 53.82,
+        "max": 54.62,
+        "n": 2
+      },
+      "nvol": 222.0,
+      "vol": 4.0,
+      "steal": 0.0,
+      "wait_ns": 12419398.0
+    },
+    "E|noomp-diag|futex_t4": {
+      "n": 2,
+      "timeouts": 0,
+      "pp": {
+        "median": 250.13,
+        "min": 248.66,
+        "max": 251.59,
+        "n": 2
+      },
+      "tg": {
+        "median": 52.09,
+        "min": 51.94,
+        "max": 52.23,
+        "n": 2
+      },
+      "nvol": 378.0,
+      "vol": 937.0,
+      "steal": 0.0001,
+      "wait_ns": 64397908.0
+    },
+    "F|omp-diag|ompdiag_t4": {
+      "n": 2,
+      "timeouts": 0,
+      "pp": {
+        "median": 246.87,
+        "min": 243.65,
+        "max": 250.1,
+        "n": 2
+      },
+      "tg": {
+        "median": 51.2,
+        "min": 51.1,
+        "max": 51.29,
+        "n": 2
+      },
+      "nvol": 279.0,
+      "vol": 24.0,
+      "steal": 0.0,
+      "wait_ns": 121781330.0
+    },
+    "D|noomp-diag|spin_t8": {
+      "n": 2,
+      "timeouts": 2,
+      "nvol": 5310.0,
+      "vol": 3.0,
+      "steal": 0.0001,
+      "wait_ns": 128041763201.0
+    },
+    "E|noomp-diag|yield_t8": {
+      "n": 2,
+      "timeouts": 0,
+      "pp": {
+        "median": 233.81,
+        "min": 226.09,
+        "max": 241.53,
+        "n": 2
+      },
+      "tg": {
+        "median": 22.02,
+        "min": 21.16,
+        "max": 22.89,
+        "n": 2
+      },
+      "nvol": 451061.0,
+      "vol": 5.0,
+      "steal": 0.0,
+      "wait_ns": 25581454537.0
+    },
+    "E|noomp-diag|futex_t8": {
+      "n": 2,
+      "timeouts": 0,
+      "pp": {
+        "median": 236.69,
+        "min": 224.91,
+        "max": 248.48,
+        "n": 2
+      },
+      "tg": {
+        "median": 20.06,
+        "min": 19.33,
+        "max": 20.78,
+        "n": 2
+      },
+      "nvol": 9500.0,
+      "vol": 46096.0,
+      "steal": 0.0,
+      "wait_ns": 23324671180.0
+    },
+    "F|omp-diag|ompdiag_t8": {
+      "n": 2,
+      "timeouts": 0,
+      "pp": {
+        "median": 218.33,
+        "min": 213.44,
+        "max": 223.22,
+        "n": 2
+      },
+      "tg": {
+        "median": 34.45,
+        "min": 33.93,
+        "max": 34.96,
+        "n": 2
+      },
+      "nvol": 14298.0,
+      "vol": 63476.0,
+      "steal": 0.0003,
+      "wait_ns": 25825087332.0
+    },
+    "G|noomp-diag|split_spin_pp": {
+      "n": 2,
+      "timeouts": 0,
+      "pp": {
+        "median": 110.06,
+        "min": 105.01,
+        "max": 115.11,
+        "n": 2
+      },
+      "nvol": 1199.0,
+      "vol": 2.0,
+      "steal": 0.0,
+      "wait_ns": 21887973188.0
+    },
+    "G|noomp-diag|split_spin_tg": {
+      "n": 2,
+      "timeouts": 2,
+      "nvol": 5149.0,
+      "vol": 3.0,
+      "steal": 0.0001,
+      "wait_ns": 159895103351.0
+    },
+    "G|noomp-diag|split_futex_pp": {
+      "n": 2,
+      "timeouts": 0,
+      "pp": {
+        "median": 233.53,
+        "min": 229.81,
+        "max": 237.26,
+        "n": 2
+      },
+      "nvol": 464.0,
+      "vol": 968.0,
+      "steal": 0.0003,
+      "wait_ns": 14108686022.0
+    },
+    "G|noomp-diag|split_futex_tg": {
+      "n": 2,
+      "timeouts": 0,
+      "tg": {
+        "median": 19.35,
+        "min": 18.14,
+        "max": 20.57,
+        "n": 2
+      },
+      "nvol": 5123.0,
+      "vol": 23078.0,
+      "steal": 0.0,
+      "wait_ns": 11029066196.0
+    },
+    "G|omp-diag|split_omp_pp": {
+      "n": 2,
+      "timeouts": 0,
+      "pp": {
+        "median": 232.88,
+        "min": 228.2,
+        "max": 237.56,
+        "n": 2
+      },
+      "nvol": 458.0,
+      "vol": 1206.0,
+      "steal": 0.0,
+      "wait_ns": 14473348774.0
+    },
+    "G|omp-diag|split_omp_tg": {
+      "n": 2,
+      "timeouts": 0,
+      "tg": {
+        "median": 32.23,
+        "min": 30.34,
+        "max": 34.13,
+        "n": 2
+      },
+      "nvol": 6866.0,
+      "vol": 31922.0,
+      "steal": 0.0015,
+      "wait_ns": 5558165070.0
+    }
+  },
+  "follow": {
+    "yield_spin2_unpinned": {
+      "n": 2,
+      "timeouts": 0,
+      "pp": {
+        "median": 104.4,
+        "min": 102.24,
+        "max": 106.56,
+        "n": 2
+      },
+      "tg": {
+        "median": 6.98,
+        "min": 6.28,
+        "max": 7.68,
+        "n": 2
+      },
+      "nvol": 1586234.0,
+      "vol": 4.0,
+      "steal": 0.0001,
+      "wait_ns": 26568749442.0
+    },
+    "futex_spin2_unpinned": {
+      "n": 2,
+      "timeouts": 0,
+      "pp": {
+        "median": 134.49,
+        "min": 128.78,
+        "max": 140.2,
+        "n": 2
+      },
+      "tg": {
+        "median": 15.37,
+        "min": 15.35,
+        "max": 15.39,
+        "n": 2
+      },
+      "nvol": 9155.0,
+      "vol": 46254.0,
+      "steal": 0.0,
+      "wait_ns": 17237609903.0
+    },
+    "yield_full_on_half": {
+      "n": 2,
+      "timeouts": 0,
+      "pp": {
+        "median": 132.86,
+        "min": 131.8,
+        "max": 133.92,
+        "n": 2
+      },
+      "tg": {
+        "median": 16.84,
+        "min": 16.7,
+        "max": 16.98,
+        "n": 2
+      },
+      "nvol": 206266.0,
+      "vol": 2.0,
+      "steal": 0.0001,
+      "wait_ns": 19140011599.0
+    },
+    "futex_full_on_half": {
+      "n": 2,
+      "timeouts": 0,
+      "pp": {
+        "median": 128.46,
+        "min": 125.74,
+        "max": 131.18,
+        "n": 2
+      },
+      "tg": {
+        "median": 16.2,
+        "min": 15.99,
+        "max": 16.4,
+        "n": 2
+      },
+      "nvol": 9772.0,
+      "vol": 44466.0,
+      "steal": 0.0001,
+      "wait_ns": 12450005665.0
+    },
+    "spin_spin2_unpinned": {
+      "n": 1,
+      "timeouts": 1,
+      "nvol": 4443,
+      "vol": 2,
+      "steal": 0.0001,
+      "wait_ns": 44293907681
+    },
+    "spin_full_on_half": {
+      "n": 1,
+      "timeouts": 1,
+      "nvol": 4978,
+      "vol": 2,
+      "steal": 0.0,
+      "wait_ns": 61191455188
+    }
+  },
+  "note": "vol/nvol 来自 /proc/<pid>/status，只覆盖线程组组长。wait_ns 是 /proc/<pid>/task/*/schedstat 的等待时间之和。steal 是 /proc/stat 的 steal 占比。"
+}

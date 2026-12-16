@@ -23,6 +23,20 @@
 
 倒序追加，新条目放最上面。
 
+## 2026-12-16 AUT-87：核对上游 barrier PR，不重复已失败的固定策略
+
+- 背景：需要确认社区是不是已经提出过和本轮相同的 barrier 等待方案，而不只是发现过超额订阅下的自旋问题。转来的摘要里有 #29258 和 #13079 的状态与数字，必须对着 GitHub diff 和讨论原话核对。
+- 改动：新增 `research/aut87/UPSTREAM_PR_AUDIT.md`，并在 `ANALYSIS.md` 的上游表里改成指向这份核对。没有改探针代码，没有向上游提 PR。
+- 验证：读了两个 PR 的 diff、全部 issue 评论、时间线和相关 issue（#31516、#26200、#25048）。摘要里的 147s/4.4s、M4 回退表、slaren 的 244.28→64.59 都能在原文对上；“作者希望别人做条件 yield”、树莓派实验测的是这份 futex 补丁、以及 #13079 只是“阻塞等待”，这三处和原文不符。混合核心上 #13079 把自旋次数写成 1，这是 M3 Max decode 回退的代码原因。
+- 备注：固定阈值的 yield/futex 已经有人做过并撞上正常场景回退。AUT-87 还不该再提交同类补丁。下一步优先是物理机上的 SMT 与放置实验；上游只在“逻辑 CPU 没超额订阅、sibling 仍然把纯自旋拖垮”被测到之后才有新的切入点。
+
+## 2026-12-16 AUT-87：llama.cpp barrier 的云端因果实验
+
+- 背景：上一轮 8 vCPU Linux 矩阵只说明非 OpenMP 在 16 线程时极慢、OpenMP 能跑完但 decode 下降，没有测到等待时间，不能认定 `ggml_barrier()`。本轮在另一台没有 SMT 的 4 vCPU KVM 上补因果对照，不改 EdgeSched 调度，也不向上游提修复。
+- 改动：新增 `research/aut87/`。里面是打在 llama.cpp `08c00f2` 上的诊断探针（默认不编进 stock）、Linux/Windows 都能用的拓扑和矩阵脚本，以及本轮原始记录。探针只在诊断构建里计数，并用环境变量在纯自旋、`sched_yield`、futex 之间切换。
+- 验证：4 vCPU、Qwen2.5-0.5B Q4_K_M、两轮、40 秒超时。非 OpenMP 在 4 线程 decode 58.09 tok/s，5 线程和 8 线程两轮都超时；OpenMP 8 线程 decode 38.52 tok/s 并能完成。诊断构建保持纯自旋时 8 线程仍超时，改成 yield 或 futex 后完成（decode 22.02 / 20.06 tok/s）。超时发生在 decode，barrier 等待集中在 1–10 毫秒，空闲轮询的自旋次数低两个数量级以上。steal 占比不超过 0.003。`run_smt.py` 因没有 SMT 退出，没有冒充 sibling 数据。4 线程 futex 相对插桩后的纯自旋大约慢 6%，所以不把探针当成修复。
+- 备注：Windows、SMT、9B 和真实 TTS 仍未做。研究分支不要合进 main。
+
 ## 2026-10-28 刷新文档中的当前环境、论文状态与运行命令
 
 - 背景：README 仍把父项目写作 Xiaoyou Core，状态段停在 S0 v2 结论，环境表还指向旧路径，验证与实验命令直接调用裸 `python`（本机落在没有依赖的 uv CPython 上）。同一批旧口径散落在项目上下文、规则文件、依赖清单、C++ 构建说明、TTS 子系统和论文指南里：父项目路径已改为 `/home/leslie/Autarkia`，主环境软链改指其 `.venv`，OS 已是原生 Linux，9B 权重落在 `models/llm_store/`，4B 与 Forge 额外权重依赖未挂载的 970 EVO。
