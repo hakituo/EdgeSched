@@ -1,0 +1,632 @@
+diff --git a/ggml/CMakeLists.txt b/ggml/CMakeLists.txt
+index f466082c1..76f403437 100644
+--- a/ggml/CMakeLists.txt
++++ b/ggml/CMakeLists.txt
+@@ -248,6 +248,8 @@ set   (GGML_METAL_STD "" CACHE STRING       "ggml: metal standard version (-std
+ set   (GGML_METAL_TARGET_OS "macos" CACHE STRING
+                                             "ggml: metal -mtargetos OS name (macos, ios, xros, tvos)")
+ option(GGML_OPENMP                          "ggml: use OpenMP"                                ON)
++# 研究探针。默认关闭，不改变上游 barrier。打开后才编译 barrier-diag.h。
++option(GGML_BARRIER_DIAG                    "ggml: research-only barrier diagnostics"        OFF)
+ option(GGML_OPENMP_FETCH                    "ggml: fetch LLVM OpenMP"                         OFF)
+ option(GGML_RPC                             "ggml: use RPC"                                   OFF)
+ option(GGML_SYCL                            "ggml: use SYCL"                                  OFF)
+diff --git a/ggml/src/ggml-cpu/CMakeLists.txt b/ggml/src/ggml-cpu/CMakeLists.txt
+index 5069c81c3..f08d05763 100644
+--- a/ggml/src/ggml-cpu/CMakeLists.txt
++++ b/ggml/src/ggml-cpu/CMakeLists.txt
+@@ -81,6 +81,11 @@ function(ggml_add_cpu_backend_variant_impl tag_name)
+         target_link_libraries(${GGML_CPU_NAME} PRIVATE ${GGML_OPENMP_TARGET_C} ${GGML_OPENMP_TARGET_CXX})
+     endif()
+ 
++    if (GGML_BARRIER_DIAG)
++        target_compile_definitions(${GGML_CPU_NAME} PRIVATE GGML_BARRIER_DIAG=1)
++        message(STATUS "ggml barrier diagnostics enabled (research probe, not a fix)")
++    endif()
++
+     if (GGML_LLAMAFILE)
+         target_compile_definitions(${GGML_CPU_NAME} PRIVATE GGML_USE_LLAMAFILE)
+ 
+diff --git a/ggml/src/ggml-cpu/barrier-diag.h b/ggml/src/ggml-cpu/barrier-diag.h
+new file mode 100644
+index 000000000..5ab28adc8
+--- /dev/null
++++ b/ggml/src/ggml-cpu/barrier-diag.h
+@@ -0,0 +1,487 @@
++// 研究用诊断，不是性能修复。
++// 仅在编译定义 GGML_BARRIER_DIAG=1 时编入。默认构建不包含本文件。
++//
++// 计数器放在线程私有、按缓存行对齐的槽里，barrier 热路径不加锁。
++// GGML_BARRIER_WAIT=spin|yield|futex 只在诊断构建里切换等待方式，用来做因果对照。
++// yield / futex 是探针，不是提议合入上游的补丁。
++//
++// 非 OpenMP：最后一个到达的线程在放行前读取各线程到达时刻，得到这一次 barrier 的时间差。
++// OpenMP：libgomp 的 barrier 放行后不能再读共享到达时刻（下一轮会覆盖），只记录各线程自己的等待。
++
++#pragma once
++
++#include <errno.h>
++#include <inttypes.h>
++#include <signal.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <time.h>
++
++#if defined(_WIN32)
++#    ifndef WIN32_LEAN_AND_MEAN
++#        define WIN32_LEAN_AND_MEAN
++#    endif
++#    include <windows.h>
++#else
++#    include <sched.h>
++#    include <unistd.h>
++#    if defined(__linux__)
++#        include <sys/syscall.h>
++#        include <sys/resource.h>
++#        ifndef FUTEX_WAIT
++#            define FUTEX_WAIT 0
++#        endif
++#        ifndef FUTEX_WAKE
++#            define FUTEX_WAKE 1
++#        endif
++#        ifndef FUTEX_PRIVATE_FLAG
++#            define FUTEX_PRIVATE_FLAG 128
++#        endif
++#    endif
++#endif
++
++#if defined(_MSC_VER)
++#    define DIAG_TLS __declspec(thread)
++#else
++#    define DIAG_TLS _Thread_local
++#endif
++
++#define GGML_BARRIER_DIAG_HIST 8
++
++typedef struct ggml_barrier_diag_slot {
++    uint64_t ith;
++    uint64_t bound;
++    uint64_t have_end;
++    uint64_t calls;
++    uint64_t spins;
++    uint64_t poll_spins;
++    uint64_t wait_cycles;
++    uint64_t max_wait_cycles;
++    uint64_t times_last;
++    uint64_t yields;
++    uint64_t futex_waits;
++    uint64_t futex_wakes;
++    uint64_t skew_sum_cycles;
++    uint64_t skew_max_cycles;
++    uint64_t skew_n;
++    uint64_t hist[GGML_BARRIER_DIAG_HIST];
++    uint64_t start_utime_us, start_stime_us, start_nvcsw, start_nivcsw;
++    uint64_t end_utime_us, end_stime_us, end_nvcsw, end_nivcsw;
++    uint64_t pad0;
++} ggml_barrier_diag_slot;
++
++typedef struct ggml_barrier_diag_arrive {
++    uint64_t tsc;
++    char pad[56];
++} ggml_barrier_diag_arrive;
++
++static_assert(sizeof(ggml_barrier_diag_slot) % 64 == 0, "diag slot must not share a cache line");
++static_assert(sizeof(ggml_barrier_diag_arrive) % 64 == 0, "arrive slot must not share a cache line");
++
++static DIAG_TLS ggml_barrier_diag_slot * tls_diag_slot;
++static DIAG_TLS ggml_barrier_diag_arrive * tls_diag_arrive;
++static DIAG_TLS struct ggml_threadpool * tls_diag_tp;
++
++static uint64_t g_diag_tsc_hz;
++static uint64_t g_diag_spin_threshold = 2048;
++static int g_diag_wait_mode;
++static int g_diag_ready;
++static int g_diag_pool_seq;
++static char g_diag_path[512];
++static FILE * g_diag_fp;
++static struct ggml_threadpool * g_diag_live[8];
++static int g_diag_live_n;
++
++static inline void diag_u64_store(uint64_t * p, uint64_t v) {
++#if defined(_MSC_VER) && !defined(__clang__)
++    _InterlockedExchange64((volatile __int64 *) p, (__int64) v);
++#else
++    __atomic_store_n(p, v, __ATOMIC_RELEASE);
++#endif
++}
++
++static inline uint64_t diag_u64_load(const uint64_t * p) {
++#if defined(_MSC_VER) && !defined(__clang__)
++    return (uint64_t) _InterlockedCompareExchange64((volatile __int64 *) p, 0, 0);
++#else
++    return __atomic_load_n(p, __ATOMIC_ACQUIRE);
++#endif
++}
++
++static inline uint64_t diag_rdtsc(void) {
++#if defined(_MSC_VER) && (defined(_M_X64) || defined(_M_IX86))
++    return (uint64_t) __rdtsc();
++#elif defined(__x86_64__) || defined(__i386__)
++    unsigned int lo, hi;
++    __asm__ volatile("rdtsc" : "=a"(lo), "=d"(hi));
++    return ((uint64_t) hi << 32) | lo;
++#elif defined(__aarch64__)
++    uint64_t v;
++    __asm__ volatile("mrs %0, cntvct_el0" : "=r"(v));
++    return v;
++#else
++    struct timespec ts;
++    clock_gettime(CLOCK_MONOTONIC, &ts);
++    return (uint64_t) ts.tv_sec * 1000000000ull + (uint64_t) ts.tv_nsec;
++#endif
++}
++
++static void diag_thread_account(uint64_t * utime_us, uint64_t * stime_us, uint64_t * nvcsw, uint64_t * nivcsw) {
++    *utime_us = 0;
++    *stime_us = 0;
++    *nvcsw = 0;
++    *nivcsw = 0;
++#if defined(__linux__)
++    struct rusage ru;
++    if (getrusage(RUSAGE_THREAD, &ru) == 0) {
++        *utime_us = (uint64_t) ru.ru_utime.tv_sec * 1000000ull + (uint64_t) ru.ru_utime.tv_usec;
++        *stime_us = (uint64_t) ru.ru_stime.tv_sec * 1000000ull + (uint64_t) ru.ru_stime.tv_usec;
++        *nvcsw = (uint64_t) ru.ru_nvcsw;
++        *nivcsw = (uint64_t) ru.ru_nivcsw;
++    }
++#elif defined(_WIN32)
++    FILETIME create, exit, kernel, user;
++    if (GetThreadTimes(GetCurrentThread(), &create, &exit, &kernel, &user)) {
++        ULARGE_INTEGER ku, us;
++        ku.LowPart = kernel.dwLowDateTime;
++        ku.HighPart = kernel.dwHighDateTime;
++        us.LowPart = user.dwLowDateTime;
++        us.HighPart = user.dwHighDateTime;
++        *utime_us = us.QuadPart / 10ull;
++        *stime_us = ku.QuadPart / 10ull;
++    }
++#else
++    (void) utime_us;
++#endif
++}
++
++static void diag_calibrate(void) {
++#if defined(_WIN32)
++    LARGE_INTEGER freq, t0, t1;
++    if (!QueryPerformanceFrequency(&freq) || freq.QuadPart == 0) {
++        return;
++    }
++    QueryPerformanceCounter(&t0);
++    uint64_t c0 = diag_rdtsc();
++    Sleep(20);
++    uint64_t c1 = diag_rdtsc();
++    QueryPerformanceCounter(&t1);
++    double sec = (double) (t1.QuadPart - t0.QuadPart) / (double) freq.QuadPart;
++#else
++    struct timespec a, b, req;
++    clock_gettime(CLOCK_MONOTONIC, &a);
++    uint64_t c0 = diag_rdtsc();
++    req.tv_sec = 0;
++    req.tv_nsec = 20000000L;
++    nanosleep(&req, NULL);
++    uint64_t c1 = diag_rdtsc();
++    clock_gettime(CLOCK_MONOTONIC, &b);
++    double sec = (double) (b.tv_sec - a.tv_sec) + (double) (b.tv_nsec - a.tv_nsec) / 1e9;
++#endif
++    if (sec > 0.0 && c1 > c0) {
++        g_diag_tsc_hz = (uint64_t) ((double) (c1 - c0) / sec);
++    }
++}
++
++static const char * diag_wait_name(void) {
++    if (g_diag_wait_mode == 1) return "yield";
++    if (g_diag_wait_mode == 2) return "futex";
++    return "spin";
++}
++
++static void diag_init_once(void) {
++    if (g_diag_ready) return;
++    const char * w = getenv("GGML_BARRIER_WAIT");
++    if (w && strcmp(w, "yield") == 0) g_diag_wait_mode = 1;
++    else if (w && strcmp(w, "futex") == 0) g_diag_wait_mode = 2;
++    else g_diag_wait_mode = 0;
++    const char * th = getenv("GGML_BARRIER_SPIN_THRESHOLD");
++    if (th && th[0]) {
++        g_diag_spin_threshold = (uint64_t) strtoull(th, NULL, 10);
++    }
++    const char * path = getenv("GGML_BARRIER_DIAG_FILE");
++    if (path && path[0]) {
++        snprintf(g_diag_path, sizeof(g_diag_path), "%s", path);
++        g_diag_fp = fopen(g_diag_path, "a");
++    }
++    diag_calibrate();
++    g_diag_ready = 1;
++    fprintf(stderr, "ggml_barrier_diag: wait=%s threshold=%" PRIu64 " tsc_hz=%" PRIu64 " file=%s\n",
++            diag_wait_name(), g_diag_spin_threshold, g_diag_tsc_hz,
++            g_diag_path[0] ? g_diag_path : "(stderr)");
++}
++
++static void diag_hist_add(ggml_barrier_diag_slot * s, uint64_t cycles) {
++    uint64_t hz = g_diag_tsc_hz ? g_diag_tsc_hz : 1000000000ull;
++    uint64_t us = (uint64_t) ((double) cycles * 1e6 / (double) hz);
++    static const uint64_t edges[7] = { 1, 10, 100, 1000, 10000, 100000, 1000000 };
++    int b = 7;
++    for (int i = 0; i < 7; i++) {
++        if (us < edges[i]) { b = i; break; }
++    }
++    s->hist[b]++;
++}
++
++static void diag_futex_wait(atomic_int * addr, int expected) {
++#if defined(__linux__)
++    syscall(SYS_futex, (int *) addr, FUTEX_WAIT | FUTEX_PRIVATE_FLAG, expected, NULL, NULL, 0);
++#elif defined(_WIN32)
++    int exp = expected;
++    WaitOnAddress((volatile VOID *) addr, &exp, sizeof(exp), INFINITE);
++#else
++    (void) addr; (void) expected;
++    sched_yield();
++#endif
++}
++
++static void diag_futex_wake(atomic_int * addr) {
++#if defined(__linux__)
++    syscall(SYS_futex, (int *) addr, FUTEX_WAKE | FUTEX_PRIVATE_FLAG, 2147483647, NULL, NULL, 0);
++#elif defined(_WIN32)
++    WakeByAddressAll((PVOID) addr);
++#else
++    (void) addr;
++#endif
++}
++
++static void ggml_barrier_diag_dump(struct ggml_threadpool * tp);
++
++static void diag_on_signal(int sig) {
++    for (int i = 0; i < g_diag_live_n; i++) {
++        if (g_diag_live[i]) ggml_barrier_diag_dump(g_diag_live[i]);
++    }
++    _exit(128 + sig);
++}
++
++static void diag_arm_signals(void) {
++    static int armed;
++    if (armed) return;
++    armed = 1;
++#if !defined(_WIN32)
++    struct sigaction sa;
++    memset(&sa, 0, sizeof(sa));
++    sa.sa_handler = diag_on_signal;
++    sigaction(SIGTERM, &sa, NULL);
++    sigaction(SIGINT, &sa, NULL);
++#else
++    signal(SIGTERM, diag_on_signal);
++    signal(SIGINT, diag_on_signal);
++#endif
++}
++
++static void ggml_barrier_diag_setup(struct ggml_threadpool * tp) {
++    diag_init_once();
++    diag_arm_signals();
++    int n = tp->n_threads;
++    if (n <= 0) return;
++    tp->diag_slots = (ggml_barrier_diag_slot *) ggml_aligned_malloc(sizeof(ggml_barrier_diag_slot) * (size_t) n);
++    tp->arrive = (ggml_barrier_diag_arrive *) ggml_aligned_malloc(sizeof(ggml_barrier_diag_arrive) * (size_t) n);
++    if (!tp->diag_slots || !tp->arrive) {
++        fprintf(stderr, "ggml_barrier_diag: allocation failed, counters disabled\n");
++        return;
++    }
++    memset(tp->diag_slots, 0, sizeof(ggml_barrier_diag_slot) * (size_t) n);
++    memset(tp->arrive, 0, sizeof(ggml_barrier_diag_arrive) * (size_t) n);
++    for (int i = 0; i < n; i++) tp->diag_slots[i].ith = (uint64_t) i;
++    tp->diag_dumped = 0;
++    if (g_diag_live_n < 8) g_diag_live[g_diag_live_n++] = tp;
++}
++
++static void ggml_barrier_diag_bind(struct ggml_threadpool * tp, int ith) {
++    if (!tp || !tp->diag_slots || ith < 0 || ith >= tp->n_threads) {
++        tls_diag_slot = NULL;
++        tls_diag_arrive = NULL;
++        tls_diag_tp = NULL;
++        return;
++    }
++    tls_diag_tp = tp;
++    tls_diag_slot = &tp->diag_slots[ith];
++    tls_diag_arrive = tp->arrive ? &tp->arrive[ith] : NULL;
++    if (!tls_diag_slot->bound) {
++        diag_thread_account(&tls_diag_slot->start_utime_us, &tls_diag_slot->start_stime_us,
++                            &tls_diag_slot->start_nvcsw, &tls_diag_slot->start_nivcsw);
++        tls_diag_slot->bound = 1;
++        tls_diag_slot->ith = (uint64_t) ith;
++    }
++}
++
++static void ggml_barrier_diag_thread_exit(void) {
++    if (!tls_diag_slot || tls_diag_slot->have_end) return;
++    diag_thread_account(&tls_diag_slot->end_utime_us, &tls_diag_slot->end_stime_us,
++                        &tls_diag_slot->end_nvcsw, &tls_diag_slot->end_nivcsw);
++    tls_diag_slot->have_end = 1;
++}
++
++static void ggml_barrier_diag(struct ggml_threadpool * tp, int n_threads) {
++    ggml_barrier_diag_slot * slot = (tls_diag_tp == tp) ? tls_diag_slot : NULL;
++#ifdef GGML_USE_OPENMP
++    uint64_t t0 = 0;
++    if (slot) {
++        t0 = diag_rdtsc();
++        slot->calls++;
++    }
++    #pragma omp barrier
++    if (slot) {
++        uint64_t dt = diag_rdtsc() - t0;
++        slot->wait_cycles += dt;
++        if (dt > slot->max_wait_cycles) slot->max_wait_cycles = dt;
++        diag_hist_add(slot, dt);
++    }
++    (void) n_threads;
++#else
++    ggml_barrier_diag_arrive * arr = (tls_diag_tp == tp) ? tls_diag_arrive : NULL;
++    uint64_t t0 = diag_rdtsc();
++    if (arr) diag_u64_store(&arr->tsc, t0);
++    if (slot) slot->calls++;
++
++    int n_passed = atomic_load_explicit(&tp->n_barrier_passed, memory_order_relaxed);
++    int n_barrier = atomic_fetch_add_explicit(&tp->n_barrier, 1, memory_order_seq_cst);
++
++    if (n_barrier == (n_threads - 1)) {
++        atomic_store_explicit(&tp->n_barrier, 0, memory_order_relaxed);
++        if (slot && tp->arrive) {
++            uint64_t mn = UINT64_MAX, mx = 0;
++            int seen = 0;
++            for (int i = 0; i < n_threads; i++) {
++                uint64_t t = diag_u64_load(&tp->arrive[i].tsc);
++                if (t == 0) continue;
++                if (t < mn) mn = t;
++                if (t > mx) mx = t;
++                seen++;
++            }
++            if (seen == n_threads && mx >= mn) {
++                uint64_t skew = mx - mn;
++                slot->skew_sum_cycles += skew;
++                if (skew > slot->skew_max_cycles) slot->skew_max_cycles = skew;
++                slot->skew_n++;
++            }
++            slot->times_last++;
++        }
++        atomic_fetch_add_explicit(&tp->n_barrier_passed, 1, memory_order_seq_cst);
++        if (g_diag_wait_mode == 2) {
++            diag_futex_wake(&tp->n_barrier_passed);
++            if (slot) slot->futex_wakes++;
++        }
++        return;
++    }
++
++    uint64_t spins = 0;
++    const int mode = g_diag_wait_mode;
++    const uint64_t thresh = g_diag_spin_threshold;
++    while (atomic_load_explicit(&tp->n_barrier_passed, memory_order_relaxed) == n_passed) {
++        if (mode == 0 || spins < thresh) {
++            ggml_thread_cpu_relax();
++            spins++;
++        } else if (mode == 1) {
++            sched_yield();
++            if (slot) slot->yields++;
++        } else {
++            diag_futex_wait(&tp->n_barrier_passed, n_passed);
++            if (slot) slot->futex_waits++;
++        }
++    }
++    if (slot) {
++        slot->spins += spins;
++        uint64_t dt = diag_rdtsc() - t0;
++        slot->wait_cycles += dt;
++        if (dt > slot->max_wait_cycles) slot->max_wait_cycles = dt;
++        diag_hist_add(slot, dt);
++    }
++#ifdef GGML_TSAN_ENABLED
++    atomic_fetch_add_explicit(&tp->n_barrier_passed, 0, memory_order_seq_cst);
++#else
++    atomic_thread_fence(memory_order_seq_cst);
++#endif
++#endif
++}
++
++static void ggml_barrier_diag_dump(struct ggml_threadpool * tp) {
++    if (!tp || !tp->diag_slots || tp->diag_dumped) return;
++    if (tls_diag_tp == tp && tls_diag_slot && !tls_diag_slot->have_end) {
++        ggml_barrier_diag_thread_exit();
++    }
++    tp->diag_dumped = 1;
++    int n = tp->n_threads;
++    uint64_t total_wait = 0, total_spins = 0, total_poll = 0, total_calls_max = 0, total_calls_min = UINT64_MAX;
++    uint64_t skew_sum = 0, skew_max = 0, skew_n = 0, last_sum = 0, last_max = 0;
++    int last_ith = -1;
++    int participants = 0;
++    for (int i = 0; i < n; i++) {
++        ggml_barrier_diag_slot * s = &tp->diag_slots[i];
++        if (!s->bound && s->calls == 0) continue;
++        participants++;
++        total_wait += s->wait_cycles;
++        total_spins += s->spins;
++        total_poll += s->poll_spins;
++        if (s->calls > total_calls_max) total_calls_max = s->calls;
++        if (s->calls < total_calls_min) total_calls_min = s->calls;
++        skew_sum += s->skew_sum_cycles;
++        skew_n += s->skew_n;
++        if (s->skew_max_cycles > skew_max) skew_max = s->skew_max_cycles;
++        last_sum += s->times_last;
++        if (s->times_last > last_max) { last_max = s->times_last; last_ith = i; }
++    }
++    if (participants == 0) total_calls_min = 0;
++    double last_share = last_sum ? (double) last_max / (double) last_sum : 0.0;
++    int seq = ++g_diag_pool_seq;
++    FILE * fp = g_diag_fp ? g_diag_fp : stderr;
++    fprintf(fp, "{\"seq\":%d,\"n_threads\":%d,\"openmp\":%d,\"wait\":\"%s\",\"spin_threshold\":%" PRIu64
++            ",\"tsc_hz\":%" PRIu64 ",\"participants\":%d,\"calls_min\":%" PRIu64 ",\"calls_max\":%" PRIu64
++            ",\"total_wait_cycles\":%" PRIu64 ",\"total_spins\":%" PRIu64 ",\"total_poll_spins\":%" PRIu64
++            ",\"skew_sum_cycles\":%" PRIu64 ",\"skew_max_cycles\":%" PRIu64 ",\"skew_n\":%" PRIu64
++            ",\"dominant_last_ith\":%d,\"dominant_last_count\":%" PRIu64 ",\"dominant_last_share\":%.6f,\"threads\":[",
++            seq, n,
++#ifdef GGML_USE_OPENMP
++            1,
++#else
++            0,
++#endif
++            diag_wait_name(), g_diag_spin_threshold, g_diag_tsc_hz, participants,
++            total_calls_min, total_calls_max, total_wait, total_spins, total_poll,
++            skew_sum, skew_max, skew_n, last_ith, last_max, last_share);
++    int first = 1;
++    for (int i = 0; i < n; i++) {
++        ggml_barrier_diag_slot * s = &tp->diag_slots[i];
++        if (!s->bound && s->calls == 0) continue;
++        uint64_t ut = 0, st = 0, nv = 0, ni = 0;
++        if (s->have_end) {
++            ut = s->end_utime_us - s->start_utime_us;
++            st = s->end_stime_us - s->start_stime_us;
++            nv = s->end_nvcsw - s->start_nvcsw;
++            ni = s->end_nivcsw - s->start_nivcsw;
++        }
++        if (!first) fputc(',', fp);
++        first = 0;
++        fprintf(fp, "{\"ith\":%d,\"calls\":%" PRIu64 ",\"spins\":%" PRIu64 ",\"poll_spins\":%" PRIu64
++                ",\"wait_cycles\":%" PRIu64 ",\"max_wait_cycles\":%" PRIu64 ",\"times_last\":%" PRIu64
++                ",\"yields\":%" PRIu64 ",\"futex_waits\":%" PRIu64 ",\"futex_wakes\":%" PRIu64
++                ",\"skew_n\":%" PRIu64 ",\"skew_max_cycles\":%" PRIu64
++                ",\"hist\":[%" PRIu64 ",%" PRIu64 ",%" PRIu64 ",%" PRIu64 ",%" PRIu64 ",%" PRIu64 ",%" PRIu64 ",%" PRIu64
++                "],\"have_end\":%" PRIu64 ",\"utime_us\":%" PRIu64 ",\"stime_us\":%" PRIu64
++                ",\"nvcsw\":%" PRIu64 ",\"nivcsw\":%" PRIu64 "}",
++                i, s->calls, s->spins, s->poll_spins, s->wait_cycles, s->max_wait_cycles, s->times_last,
++                s->yields, s->futex_waits, s->futex_wakes, s->skew_n, s->skew_max_cycles,
++                s->hist[0], s->hist[1], s->hist[2], s->hist[3], s->hist[4], s->hist[5], s->hist[6], s->hist[7],
++                s->have_end, ut, st, nv, ni);
++    }
++    fprintf(fp, "]}\n");
++    fflush(fp);
++}
++
++static void ggml_barrier_diag_release(struct ggml_threadpool * tp) {
++    if (!tp) return;
++    ggml_barrier_diag_dump(tp);
++    for (int i = 0; i < g_diag_live_n; i++) {
++        if (g_diag_live[i] == tp) g_diag_live[i] = NULL;
++    }
++    int n = tp->n_threads;
++    if (tp->diag_slots) {
++        ggml_aligned_free(tp->diag_slots, sizeof(ggml_barrier_diag_slot) * (size_t) n);
++        tp->diag_slots = NULL;
++    }
++    if (tp->arrive) {
++        ggml_aligned_free(tp->arrive, sizeof(ggml_barrier_diag_arrive) * (size_t) n);
++        tp->arrive = NULL;
++    }
++}
+diff --git a/ggml/src/ggml-cpu/ggml-cpu.c b/ggml/src/ggml-cpu/ggml-cpu.c
+index 7da4f2e16..a76549ae2 100644
+--- a/ggml/src/ggml-cpu/ggml-cpu.c
++++ b/ggml/src/ggml-cpu/ggml-cpu.c
+@@ -492,6 +492,11 @@ typedef pthread_mutex_t    ggml_mutex_t;
+ 
+ #endif
+ 
++#if defined(GGML_BARRIER_DIAG)
++struct ggml_barrier_diag_slot;
++struct ggml_barrier_diag_arrive;
++#endif
++
+ // Threadpool def
+ struct ggml_threadpool {
+     ggml_mutex_t mutex;       // mutex for cond.var
+@@ -515,6 +520,11 @@ struct ggml_threadpool {
+     int          n_threads;   // Number of threads in the pool
+     int32_t      prio;        // Scheduling priority
+     uint32_t     poll;        // Polling level (0 - no polling)
++#if defined(GGML_BARRIER_DIAG)
++    struct ggml_barrier_diag_slot * diag_slots;
++    struct ggml_barrier_diag_arrive * arrive;
++    int diag_dumped;
++#endif
+ 
+     enum ggml_status ec;
+ };
+@@ -588,12 +598,21 @@ struct ggml_state {
+ 
+ static struct ggml_state g_state = {0};
+ 
++#if defined(GGML_BARRIER_DIAG)
++#include "barrier-diag.h"
++#endif
++
+ void ggml_barrier(struct ggml_threadpool * tp) {
+     int n_threads = atomic_load_explicit(&tp->n_graph, memory_order_relaxed) & GGML_THREADPOOL_N_THREADS_MASK;
+     if (n_threads == 1) {
+         return;
+     }
+ 
++#if defined(GGML_BARRIER_DIAG)
++    ggml_barrier_diag(tp, n_threads);
++    return;
++#endif
++
+ #ifdef GGML_USE_OPENMP
+     #pragma omp barrier
+ #else
+@@ -2961,6 +2980,10 @@ void ggml_threadpool_free(struct ggml_threadpool* threadpool) {
+     ggml_cond_destroy(&threadpool->cond);
+ #endif // GGML_USE_OPENMP
+ 
++#if defined(GGML_BARRIER_DIAG)
++    ggml_barrier_diag_release(threadpool);
++#endif
++
+     const size_t workers_size = sizeof(struct ggml_compute_state) * n_threads;
+     ggml_aligned_free(threadpool->workers, workers_size);
+     ggml_aligned_free(threadpool, sizeof(struct ggml_threadpool));
+@@ -3309,6 +3332,10 @@ static thread_ret_t ggml_graph_compute_thread(void * data) {
+     set_numa_thread_affinity(state->ith);
+ #endif
+ 
++#if defined(GGML_BARRIER_DIAG)
++    ggml_barrier_diag_bind(tp, state->ith);
++#endif
++
+     struct ggml_compute_params params = {
+         /*.ith        =*/ state->ith,
+         /*.nth        =*/ atomic_load_explicit(&tp->n_graph, memory_order_relaxed) & GGML_THREADPOOL_N_THREADS_MASK,
+@@ -3413,6 +3440,9 @@ static inline bool ggml_graph_compute_poll_for_work(struct ggml_compute_state *
+     for (uint64_t i=0; !ggml_graph_compute_thread_ready(state) && i < n_rounds; i++) {
+         // No new work. Keep polling.
+         ggml_thread_cpu_relax();
++#if defined(GGML_BARRIER_DIAG)
++        if (threadpool->diag_slots) threadpool->diag_slots[state->ith].poll_spins++;
++#endif
+     }
+ 
+     return state->pending;
+@@ -3471,6 +3501,9 @@ static thread_ret_t ggml_graph_compute_secondary_thread(void* data) {
+         }
+     }
+ 
++#if defined(GGML_BARRIER_DIAG)
++    ggml_barrier_diag_thread_exit();
++#endif
+     return (thread_ret_t) 0;
+ }
+ 
+@@ -3531,8 +3564,17 @@ static struct ggml_threadpool * ggml_threadpool_new_impl(
+         threadpool->poll             = tpp->poll;
+         threadpool->prio             = tpp->prio;
+         threadpool->ec               = GGML_STATUS_SUCCESS;
++#if defined(GGML_BARRIER_DIAG)
++        threadpool->diag_slots       = NULL;
++        threadpool->arrive           = NULL;
++        threadpool->diag_dumped      = 0;
++#endif
+     }
+ 
++#if defined(GGML_BARRIER_DIAG)
++    ggml_barrier_diag_setup(threadpool);
++#endif
++
+     // Allocate and init workers state
+     const size_t workers_size = sizeof(struct ggml_compute_state) * tpp->n_threads;
+     struct ggml_compute_state * workers = ggml_aligned_malloc(workers_size);

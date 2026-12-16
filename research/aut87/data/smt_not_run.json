@@ -1,0 +1,19 @@
+{
+  "ran": false,
+  "reason": "no_smt",
+  "note": "每个逻辑 CPU 的 thread_siblings 只有自己，不能做 SMT sibling 实验",
+  "groups": [
+    [
+      0
+    ],
+    [
+      1
+    ],
+    [
+      2
+    ],
+    [
+      3
+    ]
+  ]
+}

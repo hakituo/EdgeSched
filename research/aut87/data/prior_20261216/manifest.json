@@ -1,0 +1,312 @@
+{
+  "started": "2026-12-16T06:19:51.642811+08:00",
+  "rounds": 3,
+  "reps": 3,
+  "timeout_s": 120.0,
+  "t16_reps": 1,
+  "scenarios": [
+    {
+      "name": "alone_t1",
+      "threads": 1,
+      "llama_affinity": null,
+      "spin_affinity": []
+    },
+    {
+      "name": "alone_t2",
+      "threads": 2,
+      "llama_affinity": null,
+      "spin_affinity": []
+    },
+    {
+      "name": "alone_t4",
+      "threads": 4,
+      "llama_affinity": null,
+      "spin_affinity": []
+    },
+    {
+      "name": "alone_t8",
+      "threads": 8,
+      "llama_affinity": null,
+      "spin_affinity": []
+    },
+    {
+      "name": "alone_t16",
+      "threads": 16,
+      "llama_affinity": null,
+      "spin_affinity": []
+    },
+    {
+      "name": "spin4_overlap_t4",
+      "threads": 4,
+      "llama_affinity": null,
+      "spin_affinity": [
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "name": "spin4_pinned_same_t4",
+      "threads": 4,
+      "llama_affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "spin_affinity": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ]
+      ]
+    },
+    {
+      "name": "spin4_overlap_t8",
+      "threads": 8,
+      "llama_affinity": null,
+      "spin_affinity": [
+        null,
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "name": "spin4_pinned_same_t8",
+      "threads": 8,
+      "llama_affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "spin_affinity": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ]
+      ]
+    },
+    {
+      "name": "llm03_alone_t4",
+      "threads": 4,
+      "llama_affinity": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "spin_affinity": []
+    },
+    {
+      "name": "llm03_spin4_same_t4",
+      "threads": 4,
+      "llama_affinity": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "spin_affinity": [
+        [
+          0,
+          1,
+          2,
+          3
+        ],
+        [
+          0,
+          1,
+          2,
+          3
+        ],
+        [
+          0,
+          1,
+          2,
+          3
+        ],
+        [
+          0,
+          1,
+          2,
+          3
+        ]
+      ]
+    },
+    {
+      "name": "llm03_spin4_disjoint_t4",
+      "threads": 4,
+      "llama_affinity": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "spin_affinity": [
+        [
+          4,
+          5,
+          6,
+          7
+        ],
+        [
+          4,
+          5,
+          6,
+          7
+        ],
+        [
+          4,
+          5,
+          6,
+          7
+        ],
+        [
+          4,
+          5,
+          6,
+          7
+        ]
+      ]
+    },
+    {
+      "name": "llm03_spin2_same_t4",
+      "threads": 4,
+      "llama_affinity": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "spin_affinity": [
+        [
+          0,
+          1,
+          2,
+          3
+        ],
+        [
+          0,
+          1,
+          2,
+          3
+        ]
+      ]
+    },
+    {
+      "name": "llm03_spin2_disjoint_t4",
+      "threads": 4,
+      "llama_affinity": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "spin_affinity": [
+        [
+          4,
+          5,
+          6,
+          7
+        ],
+        [
+          4,
+          5,
+          6,
+          7
+        ]
+      ]
+    }
+  ],
+  "builds": {
+    "noomp": "/workspace/aut87-linux/build-noomp/bin/llama-bench",
+    "omp": "/workspace/aut87-linux/build-omp/bin/llama-bench"
+  },
+  "llama_cpp_commit": "08c00f2becc85024ef5cb4d705e402bf9a65b0a0",
+  "model": "/workspace/aut87-linux/models/qwen2.5-0.5b-instruct-q4_k_m.gguf",
+  "p": 512,
+  "n": 128
+}
